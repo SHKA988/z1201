@@ -1,0 +1,80 @@
+name: Build Mod JAR
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Organize project structure (if uploaded flat)
+        run: |
+          if [ -f "ZombieOverhaulMod.java" ] && [ ! -f "src/main/java/com/custom/zombieoverhaul/ZombieOverhaulMod.java" ]; then
+            mkdir -p src/main/java/com/custom/zombieoverhaul/mixin
+            mv ZombieOverhaulMod.java src/main/java/com/custom/zombieoverhaul/
+          fi
+          if [ -f "ZombieMixin.java" ] && [ ! -f "src/main/java/com/custom/zombieoverhaul/mixin/ZombieMixin.java" ]; then
+            mkdir -p src/main/java/com/custom/zombieoverhaul/mixin
+            mv ZombieMixin.java src/main/java/com/custom/zombieoverhaul/mixin/
+          fi
+          if [ -f "PhantomSpawnerMixin.java" ] && [ ! -f "src/main/java/com/custom/zombieoverhaul/mixin/PhantomSpawnerMixin.java" ]; then
+            mkdir -p src/main/java/com/custom/zombieoverhaul/mixin
+            mv PhantomSpawnerMixin.java src/main/java/com/custom/zombieoverhaul/mixin/
+          fi
+          if [ -f "zombieoverhaul.mixins.json" ] && [ ! -f "src/main/resources/zombieoverhaul.mixins.json" ]; then
+            mkdir -p src/main/resources
+            mv zombieoverhaul.mixins.json src/main/resources/
+          fi
+          if [ -f "pack.mcmeta" ] && [ ! -f "src/main/resources/pack.mcmeta" ]; then
+            mkdir -p src/main/resources
+            mv pack.mcmeta src/main/resources/
+          fi
+          if [ -f "mods.toml" ] && [ ! -f "src/main/resources/META-INF/mods.toml" ]; then
+            mkdir -p src/main/resources/META-INF
+            mv mods.toml src/main/resources/META-INF/
+          fi
+          if [ -f "gradle-wrapper.properties" ] && [ ! -f "gradle/wrapper/gradle-wrapper.properties" ]; then
+            mkdir -p gradle/wrapper
+            mv gradle-wrapper.properties gradle/wrapper/
+          fi
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.1.1'
+
+      - name: Build JAR
+        run: gradle build
+
+      - name: Verify JAR contents
+        run: |
+          set -e
+          JAR=$(ls build/libs/zombieoverhaul-*.jar | head -n 1)
+          echo "=== Contents of $JAR ==="
+          ls -lh "$JAR"
+          jar tf "$JAR"
+          jar tf "$JAR" | grep -q "com/custom/zombieoverhaul/ZombieOverhaulMod.class"
+          jar tf "$JAR" | grep -q "com/custom/zombieoverhaul/mixin/ZombieMixin.class"
+          jar tf "$JAR" | grep -q "com/custom/zombieoverhaul/mixin/PhantomSpawnerMixin.class"
+          jar tf "$JAR" | grep -q "META-INF/mods.toml"
+          jar tf "$JAR" | grep -q "zombieoverhaul.mixins.json"
+          jar tf "$JAR" | grep -q "zombieoverhaul.refmap.json"
+          echo "JAR verification passed!"
+
+      - name: Upload built JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: zombieoverhaul-1.20.1-jar
+          path: build/libs/zombieoverhaul-*.jar
